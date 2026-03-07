@@ -6,3 +6,7 @@ pages_build_output_dir = "public"
 binding = "DB"
 database_name = "plant-tracker-db"
 database_id = "93f0cc05-166d-474c-b9ef-1d68ca1ce135"
+
+[[r2_buckets]]
+binding = "PHOTOS"
+bucket_name = "plant-tracker-photos"
