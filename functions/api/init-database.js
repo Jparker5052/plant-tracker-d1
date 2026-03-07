@@ -85,6 +85,25 @@ export async function onRequestGet(context) {
       }
     }
 
+    // Create plant_photos table
+    try {
+      await context.env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS plant_photos (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          plantId INTEGER NOT NULL,
+          r2Key TEXT NOT NULL,
+          caption TEXT,
+          takenAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+          uploadedBy TEXT NOT NULL,
+          createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY (plantId) REFERENCES plants(id) ON DELETE CASCADE
+        )
+      `).run();
+      results.tables_created.push('plant_photos');
+    } catch (e) {
+      results.errors.push(`plant_photos table: ${e.message}`);
+    }
+
     // Migrate existing care_events table — add columns if missing
     const eventMigrations = [
       'ALTER TABLE care_events ADD COLUMN type TEXT',

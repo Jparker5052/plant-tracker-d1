@@ -112,7 +112,7 @@
             background: linear-gradient(135deg, #2a2a2a 0%, #333 100%);
         }
 
-        .slide-panel { 
+        .slide-panel {
             animation: slideUp 0.3s ease-out;
             position: fixed;
             bottom: 0;
@@ -121,10 +121,40 @@
             max-height: 90vh;
             z-index: 50;
         }
-        
-        @keyframes slideUp { 
-            from { transform: translateY(100%); } 
-            to { transform: translateY(0); } 
+
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+
+        /* Photo gallery */
+        .photo-thumb {
+            aspect-ratio: 1;
+            object-fit: cover;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 100%;
+            transition: opacity 0.15s;
+        }
+        .photo-thumb:hover { opacity: 0.85; }
+
+        /* Lightbox */
+        #lightbox {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.92);
+            z-index: 100;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        #lightbox.open { display: flex; }
+        #lightbox img {
+            max-width: 95vw;
+            max-height: 75vh;
+            border-radius: 8px;
+            object-fit: contain;
         }
     </style>
 </head>
@@ -132,6 +162,14 @@
     <div id="app"></div>
     <div id="quickPanel"></div>
     <div id="toast" class="fixed top-4 right-4 z-50"></div>
+
+    <!-- Lightbox for full-size photo viewing -->
+    <div id="lightbox" onclick="closeLightbox()">
+        <button onclick="event.stopPropagation(); closeLightbox()" class="absolute top-4 right-4 text-white text-3xl leading-none">&times;</button>
+        <img id="lightboxImg" src="" alt="Plant photo">
+        <div id="lightboxCaption" class="text-white text-sm mt-3 text-center max-w-xs px-4"></div>
+        <div id="lightboxMeta" class="text-gray-400 text-xs mt-1 text-center"></div>
+    </div>
 
     <script>
     // =====================================
@@ -290,13 +328,39 @@
             warning: APP.darkMode ? 'bg-yellow-700' : 'bg-yellow-600',
             info: APP.darkMode ? 'bg-blue-700' : 'bg-blue-600'
         };
-        
+
         const toast = document.createElement('div');
-        toast.className = `${colors[type]} text-white px-6 py-3 rounded-lg shadow-lg mb-2 animate-pulse`;
+        toast.className = `${colors[type]} text-white px-6 py-3 rounded-lg shadow-lg mb-2`;
         toast.textContent = message;
-        
+
         document.getElementById('toast').appendChild(toast);
         setTimeout(() => toast.remove(), 3000);
+    }
+
+    function showToastWithUndo(message, onUndo, durationMs = 5000) {
+        const toast = document.createElement('div');
+        toast.className = `${APP.darkMode ? 'bg-gray-700' : 'bg-gray-800'} text-white px-4 py-3 rounded-lg shadow-lg mb-2 flex items-center gap-3`;
+        toast.innerHTML = `<span class="flex-1 text-sm">${message}</span><button class="bg-white text-gray-800 px-3 py-1 rounded text-xs font-semibold hover:bg-gray-100">Undo</button>`;
+        toast.querySelector('button').onclick = () => { toast.remove(); onUndo(); };
+        document.getElementById('toast').appendChild(toast);
+        setTimeout(() => toast.remove(), durationMs);
+    }
+
+    function showConfirm(message, onConfirm, confirmLabel = 'Confirm', danger = false) {
+        const overlay = document.createElement('div');
+        overlay.className = 'fixed inset-0 bg-black bg-opacity-60 z-[60] flex items-center justify-center p-4';
+        overlay.innerHTML = `
+            <div class="${APP.darkMode ? 'bg-gray-800 text-white' : 'bg-white text-gray-900'} rounded-2xl shadow-2xl p-6 w-full max-w-sm">
+                <p class="text-base mb-5 leading-relaxed">${message}</p>
+                <div class="flex gap-3">
+                    <button id="confirmCancel" class="${APP.darkMode ? 'bg-gray-600 hover:bg-gray-500' : 'bg-gray-100 hover:bg-gray-200'} flex-1 py-2 rounded-lg font-medium text-sm">Cancel</button>
+                    <button id="confirmOk" class="${danger ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'} flex-1 py-2 rounded-lg font-medium text-sm text-white">${confirmLabel}</button>
+                </div>
+            </div>
+        `;
+        overlay.querySelector('#confirmCancel').onclick = () => overlay.remove();
+        overlay.querySelector('#confirmOk').onclick = () => { overlay.remove(); onConfirm(); };
+        document.body.appendChild(overlay);
     }
 
     // =====================================
@@ -411,15 +475,23 @@
                         }).join('')}
                     </div>
                     
-                    <!-- Search -->
-                    <div class="mt-2">
-                        <input 
+                    <!-- Search & Batch Actions -->
+                    <div class="mt-2 flex gap-2">
+                        <input
                             type="search"
                             placeholder="Search plants..."
                             value="${APP.filters.search}"
                             oninput="setFilter('search', this.value)"
-                            class="w-full p-2 border rounded-lg border-gray-300"
+                            class="flex-1 p-2 border rounded-lg border-gray-300"
                         />
+                        ${statusCounts['Due'] > 0 ? `
+                        <button
+                            onclick="waterAllDue()"
+                            class="px-3 py-2 bg-blue-500 text-white rounded-lg text-sm font-medium whitespace-nowrap hover:bg-blue-600"
+                        >
+                            💧 Water All Due (${statusCounts['Due']})
+                        </button>
+                        ` : ''}
                     </div>
                 </div>
             </div>
@@ -547,9 +619,9 @@
     function showQuickPanel(plantId) {
         const plant = APP.plants.find(p => p.id === plantId);
         if (!plant) return;
-        
+
         const statusInfo = calculatePlantStatus(plant, APP.careEvents);
-        
+
         document.getElementById('quickPanel').innerHTML = `
             <div class="fixed inset-0 bg-black bg-opacity-50 z-40" onclick="closeQuickPanel()"></div>
             <div class="slide-panel bg-white rounded-t-2xl shadow-xl p-6 overflow-y-auto">
@@ -665,6 +737,23 @@
                     </div>
                 </div>
                 
+                <!-- Photos -->
+                <div class="mb-4">
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="font-medium text-gray-900">Photos</h3>
+                        <label class="cursor-pointer">
+                            <input type="file" accept="image/*" capture="environment"
+                                   onchange="handlePhotoUpload(${plant.id}, this)" class="hidden">
+                            <span class="text-sm text-blue-600 hover:text-blue-700 border border-blue-200 px-2 py-1 rounded-lg">
+                                📷 Add Photo
+                            </span>
+                        </label>
+                    </div>
+                    <div id="photoGallery-${plant.id}" class="grid grid-cols-3 gap-1 min-h-8">
+                        <p class="text-xs text-gray-400 col-span-3">Loading photos...</p>
+                    </div>
+                </div>
+
                 <!-- Actions -->
                 <div class="grid grid-cols-2 gap-2">
                     <button onclick="showEditPlant(${plant.id})" class="p-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600">
@@ -676,6 +765,8 @@
                 </div>
             </div>
         `;
+        // Load photos after panel renders
+        loadPhotosForPlant(plantId);
     }
 
     function showEditPlant(plantId) {
@@ -831,10 +922,10 @@
                     <button onclick="showEditPlant(${plant.id})" class="w-full p-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600">
                         Edit Plant Details
                     </button>
-                    <button onclick="if(confirm('Move to graveyard? The plant will be hidden from the main view.')) killPlant(${plant.id})" class="w-full p-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600">
+                    <button onclick="showConfirm('Move ${(plant.nickname || plant.species).replace(/'/g, "\\'")} to the graveyard?', () => killPlant(${plant.id}), '☠️ Move to Graveyard')" class="w-full p-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600">
                         ☠️ Move to Graveyard
                     </button>
-                    <button onclick="if(confirm('Permanently delete this plant and all its history?')) deletePlant(${plant.id})" class="w-full p-2 bg-red-500 text-white rounded-lg hover:bg-red-600">
+                    <button onclick="showConfirm('Permanently delete ${(plant.nickname || plant.species).replace(/'/g, "\\'")} and all its history? This cannot be undone.', () => deletePlant(${plant.id}), '🗑️ Delete', true)" class="w-full p-2 bg-red-500 text-white rounded-lg hover:bg-red-600">
                         🗑️ Delete Permanently
                     </button>
                 </div>
@@ -854,7 +945,7 @@
                         <p class="text-lg font-medium text-gray-900">${APP.role}</p>
                     </div>
                     
-                    <button onclick="if(confirm('Change role?')) changeRole()" class="w-full p-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                    <button onclick="showConfirm('Switch to a different role? Your current session will end.', changeRole, 'Switch Role')" class="w-full p-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
                         Change Role
                     </button>
                     
@@ -931,46 +1022,45 @@
         const plant = APP.plants.find(p => p.id === plantId);
         const newInterval = parseInt(document.getElementById('waterInterval').value);
         const moisture = document.getElementById('waterMoisture').value;
-        
+
         try {
-            // Update the plant's water interval if changed
             if (newInterval !== plant.waterIntervalDays) {
-                await fetch(`/api/plants/${plantId}`, {
+                const patchRes = await fetch(`/api/plants/${plantId}`, {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ waterIntervalDays: newInterval })
-                }).catch(async () => {
-                    // Fallback to PUT
-                    await fetch(`/api/plants/${plantId}`, {
-                        method: 'PUT',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ ...plant, waterIntervalDays: newInterval })
-                    });
                 });
+                if (!patchRes.ok) {
+                    let errMsg = `Error updating interval (${patchRes.status})`;
+                    try { const err = await patchRes.json(); errMsg = err.error || errMsg; } catch(e) {}
+                    showToast(errMsg, 'error');
+                    return;
+                }
             }
-            
-            // Record the watering
-            await fetch(`/api/plants/${plantId}/water`, {
+
+            const waterRes = await fetch(`/api/plants/${plantId}/water`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ performedBy: APP.role })
             });
-            
-            // Record care event with details
-            await fetch('/api/care-events', {
+            if (!waterRes.ok) {
+                let errMsg = `Error watering plant (${waterRes.status})`;
+                try { const err = await waterRes.json(); errMsg = err.error || errMsg; } catch(e) {}
+                showToast(errMsg, 'error');
+                await loadData(); renderApp();
+                return;
+            }
+
+            // Record care event (best-effort, don't block on failure)
+            fetch('/api/care-events', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    plantId,
-                    role: APP.role,
-                    type: 'water',
-                    eventType: 'water',
-                    soilMoisture: moisture,
-                    intervalDaysChosen: newInterval,
-                    performedBy: APP.role
+                    plantId, role: APP.role, type: 'water', eventType: 'water',
+                    soilMoisture: moisture, intervalDaysChosen: newInterval, performedBy: APP.role
                 })
             }).catch(() => {});
-            
+
             showToast(`Plant watered! Interval: ${newInterval} days`, 'success');
             await loadData();
             closeQuickPanel();
@@ -1194,31 +1284,85 @@
         }
     }
 
+    async function waterAllDue() {
+        const duePlants = APP.plants.filter(p => calculatePlantStatus(p, APP.careEvents).status === 'Due');
+        if (duePlants.length === 0) { showToast('No due plants', 'info'); return; }
+
+        showConfirm(`Water all ${duePlants.length} due plant${duePlants.length > 1 ? 's' : ''} now?`, async () => {
+            let success = 0, failed = 0;
+            for (const plant of duePlants) {
+                try {
+                    const res = await fetch(`/api/plants/${plant.id}/water`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ performedBy: APP.role })
+                    });
+                    if (res.ok) {
+                        success++;
+                        fetch('/api/care-events', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                plantId: plant.id, role: APP.role, type: 'water',
+                                eventType: 'water', performedBy: APP.role,
+                                notes: 'Batch watered (Water All Due)'
+                            })
+                        }).catch(() => {});
+                    } else { failed++; }
+                } catch(e) { failed++; }
+            }
+            const msg = failed > 0 ? `Watered ${success}, ${failed} failed` : `Watered ${success} plant${success > 1 ? 's' : ''}! 💧`;
+            showToast(msg, failed > 0 ? 'warning' : 'success');
+            await loadData(); renderApp();
+        }, `💧 Water ${duePlants.length} Plants`);
+    }
+
     async function killPlant(plantId) {
+        const plant = APP.plants.find(p => p.id === plantId);
+        const name = plant ? (plant.nickname || plant.species) : 'Plant';
+        // Optimistically hide plant and show undo
+        closeQuickPanel();
+        // Temporarily mark as dead in local state so UI updates immediately
+        const idx = APP.plants.findIndex(p => p.id === plantId);
+        if (idx !== -1) APP.plants.splice(idx, 1);
+        renderApp();
+
+        let undone = false;
+        showToastWithUndo(`${name} moved to graveyard 🪦`, async () => {
+            undone = true;
+            try {
+                await fetch(`/api/plants/${plantId}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ isDead: 0, diedAt: null })
+                });
+                showToast(`${name} restored 🌱`, 'success');
+            } catch(e) {}
+            await loadData(); renderApp();
+        }, 5000);
+
+        // Commit to server after short delay (lets undo cancel it)
+        await new Promise(r => setTimeout(r, 600));
+        if (undone) return;
+
         try {
             await fetch(`/api/plants/${plantId}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ isDead: 1, diedAt: new Date().toISOString() })
             });
-            await fetch('/api/care-events', {
+            fetch('/api/care-events', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    plantId,
-                    role: APP.role,
-                    type: 'note',
-                    eventType: 'note',
-                    performedBy: APP.role,
-                    notes: 'Plant moved to graveyard'
+                    plantId, role: APP.role, type: 'note', eventType: 'note',
+                    performedBy: APP.role, notes: 'Plant moved to graveyard'
                 })
             }).catch(() => {});
-            showToast('Plant moved to graveyard 🪦', 'info');
-            closeQuickPanel();
-            await loadData();
-            renderApp();
+            await loadData(); renderApp();
         } catch (error) {
-            showToast('Error moving plant', 'error');
+            showToast('Error moving plant — please try again', 'error');
+            await loadData(); renderApp();
         }
     }
 
@@ -1270,7 +1414,7 @@
                             <button onclick="revivePlant(${plant.id})" class="flex-1 p-2 bg-green-500 text-white rounded-lg text-sm hover:bg-green-600">
                                 🌱 Revive
                             </button>
-                            <button onclick="if(confirm('Permanently delete ${(plant.nickname || plant.species).replace(/'/g, "\\'")} and all its history?')) deletePlant(${plant.id})" class="flex-1 p-2 bg-red-500 text-white rounded-lg text-sm hover:bg-red-600">
+                            <button onclick="showConfirm('Permanently delete ${(plant.nickname || plant.species).replace(/'/g, "\\'")} and all its history? This cannot be undone.', () => deletePlant(${plant.id}), '🗑️ Delete', true)" class="flex-1 p-2 bg-red-500 text-white rounded-lg text-sm hover:bg-red-600">
                                 🗑️ Delete
                             </button>
                         </div>
@@ -1294,24 +1438,21 @@
             fertilizeIntervalDays: parseInt(document.getElementById('editFertilizeInterval').value),
             notes: document.getElementById('editNotes')?.value || null
         };
-        
+
         try {
-            // Try multiple endpoints for compatibility
             const response = await fetch(`/api/plants/${plantId}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(updates)
-            }).catch(() => null);
-            
-            if (!response || !response.ok) {
-                // Try PUT as fallback
-                await fetch(`/api/plants/${plantId}`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(updates)
-                });
+            });
+
+            if (!response.ok) {
+                let errMsg = `Error ${response.status}`;
+                try { const err = await response.json(); errMsg = err.error || errMsg; } catch(e) {}
+                showToast(errMsg, 'error');
+                return;
             }
-            
+
             showToast('Plant updated', 'success');
             await loadData();
             closeQuickPanel();
@@ -1400,14 +1541,21 @@
             fertilizeIntervalDays: parseInt(document.getElementById('newFertilizeInterval').value || 30),
             addedBy: APP.role
         };
-        
+
         try {
-            await fetch('/api/plants', {
+            const response = await fetch('/api/plants', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(plantData)
             });
-            
+
+            if (!response.ok) {
+                let errMsg = `Error ${response.status}`;
+                try { const err = await response.json(); errMsg = err.error || errMsg; } catch(e) {}
+                showToast(errMsg, 'error');
+                return;
+            }
+
             showToast('Plant added!', 'success');
             closeQuickPanel();
             await loadData();
@@ -1422,26 +1570,86 @@
             <div class="fixed inset-0 bg-black bg-opacity-50 z-40" onclick="closeQuickPanel()"></div>
             <div class="slide-panel bg-white rounded-t-2xl shadow-xl p-6 overflow-y-auto">
                 <h2 class="text-xl font-bold mb-4 text-gray-900">Rooms</h2>
-                
+
                 <div class="space-y-2 mb-4">
                     ${APP.rooms.map(room => {
                         const plantCount = APP.plants.filter(p => p.roomId == room.id).length;
                         return `
-                            <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
-                                <div>
+                            <div class="flex items-center gap-2 p-3 bg-gray-50 rounded-lg">
+                                <div class="flex-1">
                                     <p class="font-medium text-gray-900">${room.name}</p>
-                                    <p class="text-sm text-gray-600">${plantCount} plants</p>
+                                    <p class="text-sm text-gray-600">${plantCount} plant${plantCount !== 1 ? 's' : ''}</p>
                                 </div>
+                                <button onclick="startRenameRoom(${room.id}, '${room.name.replace(/'/g, "\\'")}')"
+                                    class="text-xs text-blue-600 hover:text-blue-700 px-2 py-1 border border-blue-200 rounded-lg">
+                                    Rename
+                                </button>
                             </div>
                         `;
                     }).join('')}
                 </div>
-                
-                <button onclick="closeQuickPanel()" class="w-full p-2 text-gray-600 hover:text-gray-900">
+
+                <div class="border-t pt-4">
+                    <p class="text-sm font-medium text-gray-700 mb-2">Add New Room</p>
+                    <div class="flex gap-2">
+                        <input type="text" id="newRoomName" placeholder="Room name" class="flex-1 p-2 border rounded-lg text-sm">
+                        <button onclick="addRoom()" class="px-3 py-2 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700">Add</button>
+                    </div>
+                </div>
+
+                <button onclick="closeQuickPanel()" class="w-full mt-4 p-2 text-gray-600 hover:text-gray-900">
                     Close
                 </button>
             </div>
         `;
+    }
+
+    function startRenameRoom(roomId, currentName) {
+        const newName = window.prompt(`Rename "${currentName}" to:`, currentName);
+        if (!newName || newName.trim() === currentName) return;
+        renameRoom(roomId, newName.trim());
+    }
+
+    async function renameRoom(roomId, newName) {
+        try {
+            const res = await fetch(`/api/rooms/${roomId}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: newName })
+            });
+            if (!res.ok) {
+                let errMsg = `Error ${res.status}`;
+                try { const err = await res.json(); errMsg = err.error || errMsg; } catch(e) {}
+                showToast(errMsg, 'error'); return;
+            }
+            showToast(`Room renamed to "${newName}"`, 'success');
+            await loadData();
+            showRooms();
+        } catch(e) {
+            showToast('Error renaming room', 'error');
+        }
+    }
+
+    async function addRoom() {
+        const name = document.getElementById('newRoomName')?.value?.trim();
+        if (!name) { showToast('Enter a room name', 'warning'); return; }
+        try {
+            const res = await fetch('/api/rooms', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name })
+            });
+            if (!res.ok) {
+                let errMsg = `Error ${res.status}`;
+                try { const err = await res.json(); errMsg = err.error || errMsg; } catch(e) {}
+                showToast(errMsg, 'error'); return;
+            }
+            showToast(`Room "${name}" added`, 'success');
+            await loadData();
+            showRooms();
+        } catch(e) {
+            showToast('Error adding room', 'error');
+        }
     }
 
     function showExport() {
@@ -1482,6 +1690,135 @@
         a.click();
         
         showToast('Data exported', 'success');
+    }
+
+    // =====================================
+    // PHOTO UPLOAD & GALLERY
+    // =====================================
+
+    async function loadPhotosForPlant(plantId) {
+        const container = document.getElementById(`photoGallery-${plantId}`);
+        if (!container) return;
+
+        try {
+            const res = await fetch(`/api/plants/${plantId}/photos`);
+            if (!res.ok) {
+                container.innerHTML = '<p class="text-xs text-gray-400 col-span-3">Photos not available</p>';
+                return;
+            }
+            const photos = await res.json();
+
+            if (photos.length === 0) {
+                container.innerHTML = '<p class="text-xs text-gray-400 col-span-3">No photos yet — tap "Add Photo" to start</p>';
+                return;
+            }
+
+            container.innerHTML = photos.map(photo => `
+                <div class="relative group">
+                    <img
+                        src="/api/photos/${photo.r2Key}"
+                        alt="${photo.caption || 'Plant photo'}"
+                        class="photo-thumb"
+                        onclick="openLightbox('/api/photos/${photo.r2Key}', '${(photo.caption || '').replace(/'/g, "\\'")}', '${formatLocalDateTime(photo.takenAt)} by ${photo.uploadedBy}')"
+                        loading="lazy"
+                        onerror="this.parentElement.style.display='none'"
+                    >
+                    <button
+                        onclick="event.stopPropagation(); showConfirm('Delete this photo?', () => deletePhoto(${photo.id}, ${plantId}), 'Delete', true)"
+                        class="absolute top-1 right-1 w-5 h-5 bg-red-600 text-white rounded-full text-xs leading-none opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+                        title="Delete photo"
+                    >&times;</button>
+                </div>
+            `).join('');
+        } catch(e) {
+            container.innerHTML = '<p class="text-xs text-gray-400 col-span-3">Could not load photos</p>';
+        }
+    }
+
+    async function handlePhotoUpload(plantId, input) {
+        const file = input.files[0];
+        if (!file) return;
+
+        showToast('Uploading photo...', 'info');
+
+        try {
+            const compressed = await compressImage(file, 1200, 0.82);
+            const takenAt = new Date().toISOString();
+
+            const formData = new FormData();
+            formData.append('photo', compressed, 'photo.jpg');
+            formData.append('takenAt', takenAt);
+            formData.append('uploadedBy', APP.role);
+
+            const res = await fetch(`/api/plants/${plantId}/photos`, {
+                method: 'POST',
+                body: formData
+            });
+
+            if (!res.ok) {
+                let errMsg = 'Upload failed';
+                try { const err = await res.json(); errMsg = err.error || errMsg; } catch(e) {}
+                showToast(errMsg, 'error');
+                return;
+            }
+
+            showToast('Photo uploaded!', 'success');
+            loadPhotosForPlant(plantId);
+        } catch(e) {
+            showToast('Error uploading photo', 'error');
+        }
+        input.value = ''; // reset so same file can be re-selected
+    }
+
+    function compressImage(file, maxWidth, quality) {
+        return new Promise((resolve) => {
+            const img = new Image();
+            const url = URL.createObjectURL(file);
+            img.onload = () => {
+                let { width, height } = img;
+                if (width > maxWidth) {
+                    height = Math.round((height * maxWidth) / width);
+                    width = maxWidth;
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+                canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+                URL.revokeObjectURL(url);
+                canvas.toBlob(blob => resolve(blob), 'image/jpeg', quality);
+            };
+            img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+            img.src = url;
+        });
+    }
+
+    function openLightbox(src, caption, meta) {
+        document.getElementById('lightboxImg').src = src;
+        document.getElementById('lightboxCaption').textContent = caption || '';
+        document.getElementById('lightboxMeta').textContent = meta || '';
+        document.getElementById('lightbox').classList.add('open');
+    }
+
+    function closeLightbox() {
+        document.getElementById('lightbox').classList.remove('open');
+        document.getElementById('lightboxImg').src = '';
+    }
+
+    async function deletePhoto(photoId, plantId) {
+        const plant = APP.plants.find(p => p.id === plantId);
+        const plantIdStr = plant ? (plant.id) : plantId;
+        try {
+            const res = await fetch(`/api/plants/${plantIdStr}/photos/${photoId}`, { method: 'DELETE' });
+            if (!res.ok) {
+                let errMsg = 'Delete failed';
+                try { const err = await res.json(); errMsg = err.error || errMsg; } catch(e) {}
+                showToast(errMsg, 'error'); return;
+            }
+            showToast('Photo deleted', 'success');
+            loadPhotosForPlant(plantId);
+        } catch(e) {
+            showToast('Error deleting photo', 'error');
+        }
     }
 
     // =====================================
