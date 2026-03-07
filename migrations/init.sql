@@ -20,6 +20,9 @@ CREATE TABLE plants (
   lastFertilizedAt DATETIME,
   addedBy TEXT NOT NULL,
   createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  isDead INTEGER DEFAULT 0,
+  diedAt DATETIME,
+  notes TEXT,
   FOREIGN KEY (roomId) REFERENCES rooms(id)
 );
 
@@ -27,16 +30,22 @@ CREATE TABLE care_events (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   plantId INTEGER NOT NULL,
   eventType TEXT NOT NULL,
+  type TEXT,
   performedBy TEXT NOT NULL,
+  role TEXT,
   performedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  soilMoisture TEXT,
+  intervalDaysChosen INTEGER,
+  snoozeDays INTEGER,
   notes TEXT,
   FOREIGN KEY (plantId) REFERENCES plants(id) ON DELETE CASCADE
 );
 
-INSERT INTO rooms (name, orderIndex) VALUES 
+INSERT INTO rooms (name, orderIndex) VALUES
   ('Living Room', 1),
   ('Kitchen', 2),
   ('Bedroom', 3),
   ('Bathroom', 4),
   ('Office', 5),
-  ('Balcony', 6);
+  ('Balcony', 6),
+  ('Graveyard', 99);

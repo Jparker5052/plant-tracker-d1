@@ -102,7 +102,16 @@
         .dark-mode .plant-card-ok {
             background: linear-gradient(135deg, #1f3a2a 0%, #204a30 100%);
         }
-        
+
+        .plant-card-dead {
+            background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+            border-left: 4px solid #6b7280;
+        }
+
+        .dark-mode .plant-card-dead {
+            background: linear-gradient(135deg, #2a2a2a 0%, #333 100%);
+        }
+
         .slide-panel { 
             animation: slideUp 0.3s ease-out;
             position: fixed;
@@ -161,7 +170,9 @@
         let daysUntilWater = null;
         
         if (plant.lastWateredAt) {
-            const lastWatered = new Date(plant.lastWateredAt);
+            // Normalize DB format "YYYY-MM-DD HH:MM:SS" to UTC (append 'Z')
+            const raw = plant.lastWateredAt;
+            const lastWatered = raw.includes('T') ? new Date(raw) : new Date(raw.replace(' ', 'T') + 'Z');
             daysSinceWater = Math.floor((now - lastWatered) / (86400000));
             daysUntilWater = plant.waterIntervalDays - daysSinceWater;
         } else {
@@ -452,24 +463,31 @@
             
             <!-- Bottom Navigation -->
             <nav class="fixed bottom-0 left-0 right-0 bg-white border-t">
-                <div class="grid grid-cols-3">
-                    <button 
+                <div class="grid grid-cols-4">
+                    <button
                         onclick="showRooms()"
-                        class="py-4 text-center hover:bg-gray-50 text-gray-900"
+                        class="py-3 text-center hover:bg-gray-50 text-gray-900"
                     >
                         <div>🏠</div>
                         <div class="text-xs">Rooms</div>
                     </button>
-                    <button 
+                    <button
+                        onclick="showGraveyard()"
+                        class="py-3 text-center hover:bg-gray-50 text-gray-900"
+                    >
+                        <div>☠️</div>
+                        <div class="text-xs">Graveyard</div>
+                    </button>
+                    <button
                         onclick="showExport()"
-                        class="py-4 text-center hover:bg-gray-50 text-gray-900"
+                        class="py-3 text-center hover:bg-gray-50 text-gray-900"
                     >
                         <div>📊</div>
                         <div class="text-xs">Export</div>
                     </button>
-                    <button 
+                    <button
                         onclick="showSettings()"
-                        class="py-4 text-center hover:bg-gray-50 text-gray-900"
+                        class="py-3 text-center hover:bg-gray-50 text-gray-900"
                     >
                         <div>⚙️</div>
                         <div class="text-xs">Settings</div>
@@ -507,7 +525,7 @@
                         </h3>
                         ${plant.nickname ? `<p class="text-sm text-gray-600">${plant.species}</p>` : ''}
                         <p class="text-sm text-gray-600 mt-1">
-                            💧 ${plant.statusInfo.daysSinceWater !== null ? plant.statusInfo.daysSinceWater + 'd ago' : 'Never'} | 
+                            💧 ${plant.statusInfo.daysSinceWater === null ? 'Never' : plant.statusInfo.daysSinceWater === 0 ? 'just now' : plant.statusInfo.daysSinceWater + 'd ago'} |
                             Every ${plant.waterIntervalDays}d
                         </p>
                     </div>
@@ -555,6 +573,12 @@
                             <p class="font-medium text-gray-900">${statusInfo.status}</p>
                         </div>
                     </div>
+                    ${plant.notes ? `
+                    <div class="mt-2 pt-2 border-t border-gray-200">
+                        <span class="text-xs text-gray-500">📝 Notes:</span>
+                        <p class="text-sm text-gray-700 mt-1 italic">${plant.notes}</p>
+                    </div>
+                    ` : ''}
                 </div>
                 
                 <!-- Advanced Watering Options -->
@@ -579,6 +603,13 @@
                     <button onclick="waterWithInterval(${plant.id})" class="w-full p-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600">
                         💧 Water Now
                     </button>
+                    <div class="mt-2 pt-2 border-t border-blue-100">
+                        <label class="text-xs text-gray-500">Log past watering on a specific date:</label>
+                        <input type="datetime-local" id="retroDate" class="w-full p-1 border rounded text-sm mt-1">
+                        <button onclick="waterOnDate(${plant.id})" class="w-full mt-1 p-2 bg-gray-400 text-white rounded-lg text-sm hover:bg-gray-500">
+                            📅 Log Past Watering
+                        </button>
+                    </div>
                 </div>
                 
                 <!-- Fertilize Options -->
@@ -619,12 +650,18 @@
                 <!-- Snooze Watering -->
                 <div class="mb-4">
                     <label class="block text-sm font-medium mb-2 text-gray-900">Snooze Watering</label>
-                    <div class="flex gap-2">
+                    <div class="flex gap-2 mb-2">
                         ${[1, 2, 3, 5, 7].map(d => `
                             <button onclick="snoozeQuick(${plant.id}, ${d})" class="flex-1 p-2 border rounded-lg hover:bg-gray-50 text-gray-900">
                                 ${d}d
                             </button>
                         `).join('')}
+                    </div>
+                    <div class="flex gap-2">
+                        <input type="number" id="customSnoozeDays" min="1" max="365" placeholder="custom days" class="flex-1 p-2 border rounded-lg text-sm text-gray-900">
+                        <button onclick="snoozeCustom(${plant.id})" class="px-3 p-2 bg-blue-500 text-white rounded-lg text-sm hover:bg-blue-600 whitespace-nowrap">
+                            Snooze
+                        </button>
                     </div>
                 </div>
                 
@@ -690,7 +727,12 @@
                             <input type="number" id="editFertilizeInterval" value="${plant.fertilizeIntervalDays || 30}" min="7" max="120" required class="w-full p-2 border rounded-lg">
                         </div>
                     </div>
-                    
+
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium mb-1 text-gray-900">📝 Notes (shared, persistent)</label>
+                        <textarea id="editNotes" rows="3" placeholder="Care tips, quirks, history..." class="w-full p-2 border rounded-lg text-sm">${plant.notes || ''}</textarea>
+                    </div>
+
                     <button type="submit" class="w-full p-3 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium">
                         Save Changes
                     </button>
@@ -739,6 +781,14 @@
                     </div>
                 </div>
                 
+                <!-- Notes -->
+                ${plant.notes ? `
+                <div class="mb-4 p-3 bg-yellow-50 rounded-lg">
+                    <h3 class="font-medium mb-1 text-gray-900">📝 Notes</h3>
+                    <p class="text-sm text-gray-700 whitespace-pre-wrap">${plant.notes}</p>
+                </div>
+                ` : ''}
+
                 <!-- Care History -->
                 <h3 class="font-medium mb-2 text-gray-900">Care History</h3>
                 <div class="space-y-2 max-h-60 overflow-y-auto">
@@ -781,8 +831,11 @@
                     <button onclick="showEditPlant(${plant.id})" class="w-full p-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600">
                         Edit Plant Details
                     </button>
-                    <button onclick="if(confirm('Delete this plant?')) deletePlant(${plant.id})" class="w-full p-2 bg-red-500 text-white rounded-lg hover:bg-red-600">
-                        Delete Plant
+                    <button onclick="if(confirm('Move to graveyard? The plant will be hidden from the main view.')) killPlant(${plant.id})" class="w-full p-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600">
+                        ☠️ Move to Graveyard
+                    </button>
+                    <button onclick="if(confirm('Permanently delete this plant and all its history?')) deletePlant(${plant.id})" class="w-full p-2 bg-red-500 text-white rounded-lg hover:bg-red-600">
+                        🗑️ Delete Permanently
                     </button>
                 </div>
             </div>
@@ -1040,9 +1093,12 @@
             });
             
             if (!response.ok) {
-                console.error('Failed to record check:', await response.text());
+                const errText = await response.text();
+                console.error('Failed to record check:', errText);
+                showToast('Error saving check — try refreshing', 'error');
+                return;
             }
-            
+
             showToast(`Check recorded${moisture ? ` - ${moisture}` : ''}`, 'success');
             await loadData();
             closeQuickPanel();
@@ -1078,6 +1134,156 @@
         }
     }
 
+    async function snoozeCustom(plantId) {
+        const days = parseInt(document.getElementById('customSnoozeDays')?.value);
+        if (!days || days < 1) {
+            showToast('Enter a number of days to snooze', 'warning');
+            return;
+        }
+        await snoozeQuick(plantId, days);
+    }
+
+    async function waterOnDate(plantId) {
+        const input = document.getElementById('retroDate')?.value;
+        if (!input) {
+            showToast('Please select a date', 'warning');
+            return;
+        }
+        const wateredAt = new Date(input).toISOString();
+        const plant = APP.plants.find(p => p.id === plantId);
+        const newInterval = parseInt(document.getElementById('waterInterval')?.value) || plant?.waterIntervalDays;
+        const moisture = document.getElementById('waterMoisture')?.value;
+
+        try {
+            if (newInterval !== plant?.waterIntervalDays) {
+                await fetch(`/api/plants/${plantId}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ waterIntervalDays: newInterval })
+                }).catch(() => {});
+            }
+
+            await fetch(`/api/plants/${plantId}/water`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ performedBy: APP.role, wateredAt })
+            });
+
+            await fetch('/api/care-events', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    plantId,
+                    role: APP.role,
+                    type: 'water',
+                    eventType: 'water',
+                    soilMoisture: moisture || null,
+                    intervalDaysChosen: newInterval,
+                    performedBy: APP.role,
+                    performedAt: wateredAt,
+                    notes: 'Retroactively logged'
+                })
+            }).catch(() => {});
+
+            showToast('Past watering logged!', 'success');
+            await loadData();
+            closeQuickPanel();
+            renderApp();
+        } catch (error) {
+            showToast('Error logging past watering', 'error');
+        }
+    }
+
+    async function killPlant(plantId) {
+        try {
+            await fetch(`/api/plants/${plantId}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ isDead: 1, diedAt: new Date().toISOString() })
+            });
+            await fetch('/api/care-events', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    plantId,
+                    role: APP.role,
+                    type: 'note',
+                    eventType: 'note',
+                    performedBy: APP.role,
+                    notes: 'Plant moved to graveyard'
+                })
+            }).catch(() => {});
+            showToast('Plant moved to graveyard 🪦', 'info');
+            closeQuickPanel();
+            await loadData();
+            renderApp();
+        } catch (error) {
+            showToast('Error moving plant', 'error');
+        }
+    }
+
+    async function revivePlant(plantId) {
+        try {
+            await fetch(`/api/plants/${plantId}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ isDead: 0, diedAt: null })
+            });
+            showToast('Plant revived! 🌱', 'success');
+            await loadData();
+            showGraveyard();
+        } catch (error) {
+            showToast('Error reviving plant', 'error');
+        }
+    }
+
+    async function showGraveyard() {
+        let deadPlants = [];
+        try {
+            const res = await fetch('/api/plants?graveyard=true');
+            if (res.ok) deadPlants = await res.json();
+        } catch (e) {}
+
+        document.getElementById('quickPanel').innerHTML = `
+            <div class="fixed inset-0 bg-black bg-opacity-50 z-40" onclick="closeQuickPanel()"></div>
+            <div class="slide-panel bg-white rounded-t-2xl shadow-xl p-6 overflow-y-auto">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold text-gray-900">☠️ Graveyard</h2>
+                    <button onclick="closeQuickPanel()" class="p-2 hover:bg-gray-100 rounded-lg text-gray-900">✕</button>
+                </div>
+
+                ${deadPlants.length === 0 ? `
+                    <p class="text-gray-500 text-center py-8">No plants here yet 🌿</p>
+                ` : deadPlants.map(plant => `
+                    <div class="plant-card-dead rounded-lg p-4 mb-3">
+                        <div class="flex justify-between items-start">
+                            <div class="flex-1">
+                                <h3 class="font-semibold text-gray-700">${plant.nickname || plant.species}</h3>
+                                ${plant.nickname ? `<p class="text-sm text-gray-500">${plant.species}</p>` : ''}
+                                <p class="text-xs text-gray-500 mt-1">
+                                    Died: ${plant.diedAt ? formatLocalDateTime(plant.diedAt) : 'Unknown'}
+                                </p>
+                                ${plant.notes ? `<p class="text-xs italic text-gray-500 mt-1">"${plant.notes}"</p>` : ''}
+                            </div>
+                        </div>
+                        <div class="flex gap-2 mt-3">
+                            <button onclick="revivePlant(${plant.id})" class="flex-1 p-2 bg-green-500 text-white rounded-lg text-sm hover:bg-green-600">
+                                🌱 Revive
+                            </button>
+                            <button onclick="if(confirm('Permanently delete ${(plant.nickname || plant.species).replace(/'/g, "\\'")} and all its history?')) deletePlant(${plant.id})" class="flex-1 p-2 bg-red-500 text-white rounded-lg text-sm hover:bg-red-600">
+                                🗑️ Delete
+                            </button>
+                        </div>
+                    </div>
+                `).join('')}
+
+                <button onclick="closeQuickPanel()" class="w-full mt-2 p-2 text-gray-600 hover:text-gray-900">
+                    Close
+                </button>
+            </div>
+        `;
+    }
+
     async function updatePlant(plantId) {
         const updates = {
             species: document.getElementById('editSpecies').value,
@@ -1085,7 +1291,8 @@
             roomId: parseInt(document.getElementById('editRoomId').value),
             lightLevel: document.getElementById('editLightLevel').value,
             waterIntervalDays: parseInt(document.getElementById('editWaterInterval').value),
-            fertilizeIntervalDays: parseInt(document.getElementById('editFertilizeInterval').value)
+            fertilizeIntervalDays: parseInt(document.getElementById('editFertilizeInterval').value),
+            notes: document.getElementById('editNotes')?.value || null
         };
         
         try {
