@@ -156,6 +156,10 @@
             border-radius: 8px;
             object-fit: contain;
         }
+        .dark-mode .enc-card { background-color: #2a2a2a !important; border-color: #444 !important; }
+        .dark-mode .enc-badge-toxic { background-color: #4a1515 !important; color: #fca5a5 !important; }
+        .dark-mode .enc-badge-safe { background-color: #143a14 !important; color: #86efac !important; }
+        .dark-mode .enc-badge-unknown { background-color: #2a2a2a !important; color: #9ca3af !important; }
     </style>
 </head>
 <body class="bg-gray-50 pb-20">
@@ -175,6 +179,375 @@
     // =====================================
     // PLANT TRACKER - REFINED VERSION
     // =====================================
+
+    const PLANT_ENCYCLOPEDIA = [
+        {
+            keys: ['snake plant', 'sansevieria', 'dracaena trifasciata', "mother-in-law's tongue", 'mother in laws tongue'],
+            dogToxic: true, catToxic: true,
+            wateringIndicator: 'Water every 2–6 weeks; let soil dry completely between waterings.',
+            lightNote: 'Tolerates low light; does best in bright indirect light.',
+            commonIssues: ['Overwatering and root rot', 'Leaf yellowing from soggy soil', 'Mushy base from overwatering']
+        },
+        {
+            keys: ['pothos', 'epipremnum aureum', 'devil\'s ivy', 'golden pothos'],
+            dogToxic: true, catToxic: true,
+            wateringIndicator: 'Water when top 1–2 inches of soil are dry.',
+            lightNote: 'Thrives in low to bright indirect light; variegated types need more light.',
+            commonIssues: ['Yellowing leaves from overwatering', 'Root rot', 'Leggy growth in low light']
+        },
+        {
+            keys: ['monstera', 'monstera deliciosa', 'swiss cheese plant', 'split-leaf philodendron'],
+            dogToxic: true, catToxic: true,
+            wateringIndicator: 'Water when top 1–2 inches of soil are dry; roughly every 1–2 weeks.',
+            lightNote: 'Bright indirect light; avoid harsh direct sun which scorches leaves.',
+            commonIssues: ['Root rot from overwatering', 'No fenestrations in low light', 'Yellowing lower leaves']
+        },
+        {
+            keys: ['fiddle leaf fig', 'ficus lyrata'],
+            dogToxic: true, catToxic: true,
+            wateringIndicator: 'Water when top inch of soil is dry; consistent watering is key.',
+            lightNote: 'Bright indirect to some direct morning light; needs stable bright conditions.',
+            commonIssues: ['Brown spots from overwatering or root rot', 'Leaf drop from drafts or moves', 'Crispy edges from low humidity']
+        },
+        {
+            keys: ['peace lily', 'spathiphyllum'],
+            dogToxic: true, catToxic: true,
+            wateringIndicator: 'Water when leaves just begin to droop slightly; keep soil evenly moist.',
+            lightNote: 'Tolerates low light; blooms best in medium to bright indirect light.',
+            commonIssues: ['Brown leaf tips from fluoride or low humidity', 'Yellow leaves from overwatering', 'Wilting from underwatering']
+        },
+        {
+            keys: ['spider plant', 'chlorophytum comosum'],
+            dogToxic: false, catToxic: false,
+            wateringIndicator: 'Water when top inch of soil is dry; tolerates some drought.',
+            lightNote: 'Bright to medium indirect light; avoid harsh direct sun.',
+            commonIssues: ['Brown tips from fluoride, salt build-up, or low humidity', 'Root rot from overwatering', 'Loss of variegation in low light']
+        },
+        {
+            keys: ['zz plant', 'zamioculcas zamiifolia', 'zanzibar gem'],
+            dogToxic: true, catToxic: true,
+            wateringIndicator: 'Water every 2–4 weeks; let soil dry out completely between waterings.',
+            lightNote: 'Tolerates low light; grows fastest in bright indirect light.',
+            commonIssues: ['Yellowing stems from overwatering', 'Root rot and rhizome rot', 'Slow growth in low light']
+        },
+        {
+            keys: ['rubber plant', 'ficus elastica', 'rubber tree'],
+            dogToxic: true, catToxic: true,
+            wateringIndicator: 'Water when top inch of soil is dry; reduce in winter.',
+            lightNote: 'Bright indirect light; variegated types need maximum indoor light.',
+            commonIssues: ['Leaf drop from cold drafts or overwatering', 'Brown edges from low humidity', 'Root rot']
+        },
+        {
+            keys: ['heartleaf philodendron', 'philodendron hederaceum', 'philodendron'],
+            dogToxic: true, catToxic: true,
+            wateringIndicator: 'Water when top inch of soil is dry.',
+            lightNote: 'Tolerates low light; grows best in medium to bright indirect light.',
+            commonIssues: ['Yellowing leaves from overwatering', 'Leggy growth in low light', 'Root rot']
+        },
+        {
+            keys: ['aloe vera', 'aloe'],
+            dogToxic: true, catToxic: true,
+            wateringIndicator: 'Water every 3–4 weeks; let soil dry completely; reduce in winter.',
+            lightNote: 'Bright indirect to some direct light; a sunny windowsill is ideal.',
+            commonIssues: ['Root rot from overwatering', 'Brown mushy leaves from too much water', 'Stretching toward light']
+        },
+        {
+            keys: ['jade plant', 'crassula ovata', 'money plant', 'lucky plant'],
+            dogToxic: true, catToxic: true,
+            wateringIndicator: 'Water every 2–3 weeks in summer; let soil dry between waterings.',
+            lightNote: 'Bright indirect to some direct light; 4+ hours of bright light daily.',
+            commonIssues: ['Root rot from overwatering', 'Shriveling leaves from underwatering', 'Leggy growth in low light']
+        },
+        {
+            keys: ['string of pearls', 'senecio rowleyanus', 'curio rowleyanus'],
+            dogToxic: true, catToxic: true,
+            wateringIndicator: 'Water every 2 weeks; allow soil to dry between waterings.',
+            lightNote: 'Bright indirect to some direct light; 6+ hours of bright light daily.',
+            commonIssues: ['Shriveled pearls from underwatering', 'Mushy pearls from overwatering', 'Pearl drop from root rot']
+        },
+        {
+            keys: ['boston fern', 'nephrolepis exaltata'],
+            dogToxic: false, catToxic: false,
+            wateringIndicator: 'Keep soil consistently moist; never let it dry out completely.',
+            lightNote: 'Medium to bright indirect light; no direct sun.',
+            commonIssues: ['Yellowing fronds from low humidity', 'Brown tips from dry air', 'Frond drop from cold drafts']
+        },
+        {
+            keys: ['bird of paradise', 'strelitzia reginae', 'strelitzia nicolai'],
+            dogToxic: true, catToxic: true,
+            wateringIndicator: 'Water when top 2 inches of soil are dry; roughly every 1–2 weeks.',
+            lightNote: 'Bright indirect to direct light; needs maximum indoor light to bloom.',
+            commonIssues: ['Split leaves (normal outdoors)', 'Yellowing from overwatering', 'Root rot']
+        },
+        {
+            keys: ['chinese evergreen', 'aglaonema'],
+            dogToxic: true, catToxic: true,
+            wateringIndicator: 'Water when top 1–2 inches of soil are dry.',
+            lightNote: 'Tolerates low to medium light; colorful varieties need brighter light.',
+            commonIssues: ['Yellowing from overwatering', 'Brown leaf edges from cold drafts', 'Root rot']
+        },
+        {
+            keys: ['dracaena', 'dracaena marginata', 'dragon tree', 'corn plant', 'dracaena fragrans'],
+            dogToxic: true, catToxic: true,
+            wateringIndicator: 'Water when top half of soil is dry; fluoride-sensitive — use filtered water.',
+            lightNote: 'Tolerates low to medium indirect light; brighter light for best color.',
+            commonIssues: ['Brown leaf tips from fluoride or salt build-up', 'Yellow leaves from overwatering', 'Root rot']
+        },
+        {
+            keys: ['calathea', 'prayer plant', 'maranta', 'goeppertia'],
+            dogToxic: false, catToxic: false,
+            wateringIndicator: 'Keep soil evenly moist; water when top inch is dry; use filtered water.',
+            lightNote: 'Medium to bright indirect light; avoid direct sun which fades patterns.',
+            commonIssues: ['Brown crispy edges from low humidity or tap water', 'Drooping from underwatering', 'Root rot']
+        },
+        {
+            keys: ['orchid', 'phalaenopsis', 'moth orchid'],
+            dogToxic: false, catToxic: false,
+            wateringIndicator: 'Water every 1–2 weeks by soaking; let bark dry between waterings.',
+            lightNote: 'Bright indirect light; no direct sun; east-facing window is ideal.',
+            commonIssues: ['Root rot from overwatering', 'Failure to rebloom in low light', 'Yellow leaves from too much direct sun']
+        },
+        {
+            keys: ['english ivy', 'hedera helix'],
+            dogToxic: true, catToxic: true,
+            wateringIndicator: 'Water when top inch of soil is dry; prefers evenly moist soil.',
+            lightNote: 'Medium to bright indirect light; variegated types need more light.',
+            commonIssues: ['Spider mites in dry indoor air', 'Root rot from overwatering', 'Leggy growth in low light']
+        },
+        {
+            keys: ['tradescantia', 'spiderwort', 'wandering jew', 'tradescantia zebrina', 'tradescantia pallida'],
+            dogToxic: false, catToxic: false,
+            wateringIndicator: 'Water when top inch of soil is dry; keep soil evenly moist.',
+            lightNote: 'Bright indirect light; more light = better color intensity.',
+            commonIssues: ['Leggy stems in low light', 'Loss of color/variegation in shade', 'Root rot']
+        },
+        {
+            keys: ['hoya', 'wax plant', 'hoya carnosa', 'hoya kerrii'],
+            dogToxic: false, catToxic: false,
+            wateringIndicator: 'Water every 1–2 weeks; let soil dry slightly between waterings.',
+            lightNote: 'Bright indirect light; some morning direct sun is beneficial.',
+            commonIssues: ['Failure to bloom in low light', 'Root rot from overwatering', 'Shriveled leaves from underwatering']
+        },
+        {
+            keys: ['pilea', 'pilea peperomioides', 'chinese money plant', 'ufo plant'],
+            dogToxic: false, catToxic: false,
+            wateringIndicator: 'Water when top inch of soil is dry; roughly every 1–2 weeks.',
+            lightNote: 'Bright indirect light; rotate regularly for even growth.',
+            commonIssues: ['Drooping leaves from underwatering', 'Yellowing from overwatering', 'Curling leaves from too much direct sun']
+        },
+        {
+            keys: ['anthurium', 'flamingo flower', 'laceleaf'],
+            dogToxic: true, catToxic: true,
+            wateringIndicator: 'Water when top inch of soil is dry; keep on the drier side.',
+            lightNote: 'Bright indirect light; avoid direct sun which bleaches spathes.',
+            commonIssues: ['Brown leaf tips from low humidity', 'Yellow leaves from overwatering', 'Root rot']
+        },
+        {
+            keys: ['dieffenbachia', 'dumb cane'],
+            dogToxic: true, catToxic: true,
+            wateringIndicator: 'Water when top inch of soil is dry.',
+            lightNote: 'Medium to bright indirect light; tolerates lower light.',
+            commonIssues: ['Yellow leaves from overwatering', 'Brown edges from low humidity', 'Stem rot at base']
+        },
+        {
+            keys: ['schefflera', 'umbrella plant', 'umbrella tree'],
+            dogToxic: true, catToxic: true,
+            wateringIndicator: 'Water when top inch of soil is dry; tolerates some drought.',
+            lightNote: 'Bright indirect light; can handle some direct morning sun.',
+            commonIssues: ['Leaf drop from drafts or low light', 'Root rot from overwatering', 'Spider mites in dry air']
+        },
+        {
+            keys: ['sago palm', 'cycas revoluta'],
+            dogToxic: true, catToxic: true,
+            wateringIndicator: 'Water when top inch of soil is dry; very drought tolerant.',
+            lightNote: 'Bright indirect to some direct light; needs good light.',
+            commonIssues: ['Root rot from overwatering', 'Yellowing fronds from nutrient deficiency', 'Scale insects']
+        },
+        {
+            keys: ['cast iron plant', 'aspidistra elatior'],
+            dogToxic: false, catToxic: false,
+            wateringIndicator: 'Water every 2–3 weeks; drought tolerant once established.',
+            lightNote: 'Tolerates very low light; one of the most shade-tolerant houseplants.',
+            commonIssues: ['Brown tips from fluoride or salt build-up', 'Slow growth (normal)', 'Root rot if overwatered']
+        },
+        {
+            keys: ['parlor palm', 'chamaedorea elegans', 'neanthe bella palm'],
+            dogToxic: false, catToxic: false,
+            wateringIndicator: 'Water when top inch of soil is dry; prefers evenly moist soil.',
+            lightNote: 'Low to medium indirect light; one of the best palms for low light.',
+            commonIssues: ['Brown tips from low humidity or fluoride', 'Root rot from overwatering', 'Spider mites in dry air']
+        },
+        {
+            keys: ['croton', 'codiaeum variegatum'],
+            dogToxic: true, catToxic: true,
+            wateringIndicator: 'Water when top inch of soil is dry; keep soil evenly moist.',
+            lightNote: 'Bright direct to indirect light; needs maximum light for vivid color.',
+            commonIssues: ['Leaf drop from low light or temperature changes', 'Spider mites', 'Loss of color in shade']
+        },
+        {
+            keys: ['peperomia'],
+            dogToxic: false, catToxic: false,
+            wateringIndicator: 'Water every 1–2 weeks; let soil dry out between waterings.',
+            lightNote: 'Medium to bright indirect light; tolerates lower light.',
+            commonIssues: ['Root rot from overwatering', 'Wrinkled leaves from underwatering', 'Edema (water-filled bumps) from erratic watering']
+        },
+        {
+            keys: ['african violet', 'saintpaulia'],
+            dogToxic: false, catToxic: false,
+            wateringIndicator: 'Water from the bottom when soil is dry; avoid wetting the leaves.',
+            lightNote: 'Bright indirect light; no direct sun; east or north window is ideal.',
+            commonIssues: ['Leaf spotting from cold water on leaves', 'Failure to bloom in low light', 'Root rot']
+        },
+        {
+            keys: ['bromeliad', 'guzmania', 'tillandsia', 'aechmea', 'neoregelia'],
+            dogToxic: false, catToxic: false,
+            wateringIndicator: 'Keep the central cup filled with water; water soil lightly every 1–2 weeks.',
+            lightNote: 'Bright indirect light; colorful types need more light.',
+            commonIssues: ['Rotting center from stagnant cup water (flush weekly)', 'Brown tips from low humidity', 'Root rot from wet soil']
+        },
+        {
+            keys: ['cactus', 'cacti', 'succulent'],
+            dogToxic: false, catToxic: false,
+            wateringIndicator: 'Water every 2–4 weeks in summer; water monthly or less in winter.',
+            lightNote: 'Bright direct to indirect light; needs maximum sunlight indoors.',
+            commonIssues: ['Root rot from overwatering', 'Etiolation (stretching) in low light', 'Corking at base (normal aging)']
+        },
+        {
+            keys: ['string of hearts', 'ceropegia woodii', 'rosary vine'],
+            dogToxic: false, catToxic: false,
+            wateringIndicator: 'Water every 2 weeks; let soil dry completely between waterings.',
+            lightNote: 'Bright indirect to some direct light; needs strong light for dense growth.',
+            commonIssues: ['Yellowing from overwatering', 'Pale washed-out leaves in low light', 'Tuber rot']
+        },
+        {
+            keys: ['oxalis', 'wood sorrel', 'false shamrock'],
+            dogToxic: false, catToxic: false,
+            wateringIndicator: 'Water when top inch of soil is dry; reduce during dormancy.',
+            lightNote: 'Bright indirect to some direct light; folds leaves in darkness (normal).',
+            commonIssues: ['Dormancy die-back (normal — bulbs regrow)', 'Root rot from overwatering', 'Leggy growth in low light']
+        },
+        {
+            keys: ['nerve plant', 'fittonia', 'fittonia albivenis'],
+            dogToxic: false, catToxic: false,
+            wateringIndicator: 'Keep soil consistently moist; water when the top just begins to dry.',
+            lightNote: 'Low to medium indirect light; avoid direct sun which scorches leaves.',
+            commonIssues: ['Dramatic wilting when dry (recovers quickly)', 'Root rot from overwatering', 'Brown tips from low humidity']
+        },
+        {
+            keys: ['dracaena warneckii', 'lemon lime dracaena', 'warneckii'],
+            dogToxic: true, catToxic: true,
+            wateringIndicator: 'Water when top half of soil is dry; use filtered water to avoid fluoride burn.',
+            lightNote: 'Medium to bright indirect light; avoid direct sun.',
+            commonIssues: ['Brown tips from fluoride or low humidity', 'Yellow leaves from overwatering', 'Root rot']
+        },
+        {
+            keys: ['alocasia', 'alocasia tandurusa', 'elephant ear', 'african mask plant', 'kris plant'],
+            dogToxic: true, catToxic: true,
+            wateringIndicator: 'Water when top 1–2 inches of soil are dry; prefers high humidity.',
+            lightNote: 'Bright indirect light; direct sun scorches leaves.',
+            commonIssues: ['Root rot from overwatering', 'Spider mites in dry air', 'Leaf yellowing from overwatering or low humidity']
+        },
+        {
+            keys: ['zebra plant', 'aphelandra squarrosa', 'aphelandra'],
+            dogToxic: false, catToxic: false,
+            wateringIndicator: 'Keep soil evenly moist; water when top inch is dry; never let it dry out completely.',
+            lightNote: 'Bright indirect light; avoid direct sun.',
+            commonIssues: ['Leaf drop from low humidity or cold drafts', 'Failure to bloom in low light', 'Root rot']
+        },
+        {
+            keys: ['staghorn fern', 'elephant staghorn', 'platycerium', 'platycerium bifurcatum'],
+            dogToxic: false, catToxic: false,
+            wateringIndicator: 'Soak the root ball or mist generously once a week; mounted plants dry faster than potted ones.',
+            lightNote: 'Bright indirect light; avoid direct sun which scorches fronds.',
+            commonIssues: ['Brown frond tips from low humidity', 'Overwatering and basal rot', 'Scale insects']
+        },
+        {
+            keys: ['goldfish plant', 'columnea', 'nematanthus'],
+            dogToxic: false, catToxic: false,
+            wateringIndicator: 'Water when top inch is dry; prefers consistently moist but not soggy soil.',
+            lightNote: 'Bright indirect light; needs strong light to produce blooms.',
+            commonIssues: ['Flower drop from temperature stress or drafts', 'Root rot from overwatering', 'Mealybugs']
+        },
+        {
+            keys: ['norfolk island pine', 'araucaria heterophylla', 'araucaria'],
+            dogToxic: false, catToxic: true,
+            wateringIndicator: 'Water when top inch of soil is dry; prefers consistently moist soil and high humidity.',
+            lightNote: 'Bright indirect to some direct light; needs maximum indoor light.',
+            commonIssues: ['Needle drop from low humidity or dry air', 'Root rot from overwatering', 'Spider mites in dry conditions']
+        },
+        {
+            keys: ["burro's tail", 'sedum morganianum', 'donkey tail', 'burros tail'],
+            dogToxic: false, catToxic: false,
+            wateringIndicator: 'Water every 2–3 weeks; let soil dry completely between waterings.',
+            lightNote: 'Bright indirect to some direct light; needs excellent light for compact growth.',
+            commonIssues: ['Leaf drop from overhandling (leaves detach easily)', 'Root rot from overwatering', 'Etiolation (stretching) in low light']
+        },
+        {
+            keys: ['swedish ivy', 'plectranthus australis', 'plectranthus verticillatus', 'plectranthus'],
+            dogToxic: false, catToxic: false,
+            wateringIndicator: 'Water when top inch of soil is dry; tolerates some drought but prefers consistent moisture.',
+            lightNote: 'Bright to medium indirect light; more tolerant than most houseplants.',
+            commonIssues: ['Leggy growth in low light', 'Root rot from overwatering', 'Mealybugs']
+        }
+    ];
+
+    function getEncyclopediaInfo(species) {
+        if (!species) return null;
+        const normalized = species.toLowerCase().trim();
+        for (const entry of PLANT_ENCYCLOPEDIA) {
+            for (const key of entry.keys) {
+                if (normalized.includes(key) || key.includes(normalized)) return entry;
+            }
+        }
+        return null;
+    }
+
+    function getEncyclopediaUrl(species) {
+        const q = encodeURIComponent((species || 'houseplant') + ' care guide site:houseplantresource.com');
+        return 'https://www.google.com/search?q=' + q;
+    }
+
+    function renderEncyclopediaCard(plant) {
+        const enc = getEncyclopediaInfo(plant.species);
+        if (!enc) return '';
+        const careUrl = getEncyclopediaUrl(plant.species);
+        const dogBadge = enc.dogToxic === true
+            ? '<span class="enc-badge-toxic inline-block text-xs font-medium px-2 py-1 rounded-full bg-red-100 text-red-700">⚠️ Toxic to dogs</span>'
+            : enc.dogToxic === false
+            ? '<span class="enc-badge-safe inline-block text-xs font-medium px-2 py-1 rounded-full bg-green-100 text-green-700">✓ Safe for dogs</span>'
+            : '<span class="enc-badge-unknown inline-block text-xs font-medium px-2 py-1 rounded-full bg-gray-100 text-gray-500">? Dog safety unknown</span>';
+        const catBadge = enc.catToxic === true
+            ? '<span class="enc-badge-toxic inline-block text-xs font-medium px-2 py-1 rounded-full bg-red-100 text-red-700">⚠️ Toxic to cats</span>'
+            : enc.catToxic === false
+            ? '<span class="enc-badge-safe inline-block text-xs font-medium px-2 py-1 rounded-full bg-green-100 text-green-700">✓ Safe for cats</span>'
+            : '<span class="enc-badge-unknown inline-block text-xs font-medium px-2 py-1 rounded-full bg-gray-100 text-gray-500">? Cat safety unknown</span>';
+        const issuesHtml = enc.commonIssues.map(function(i) { return '<li>' + i + '</li>'; }).join('');
+        return '<div class="enc-card mb-4 border border-gray-200 rounded-lg overflow-hidden">'
+            + '<button onclick="toggleEncyclopediaCard(' + plant.id + ')" class="w-full flex justify-between items-center px-3 py-2 bg-gray-50 text-sm font-medium text-gray-700 hover:bg-gray-100 transition-colors">'
+            + '<span>🌿 Plant Info</span>'
+            + '<span id="encArrow-' + plant.id + '" class="text-xs text-gray-400">▼</span>'
+            + '</button>'
+            + '<div id="encBody-' + plant.id + '" class="hidden px-3 pb-3 pt-2 space-y-3">'
+            + '<div class="flex flex-wrap gap-2">' + dogBadge + catBadge + '</div>'
+            + '<div><p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-0.5">Watering</p>'
+            + '<p class="text-sm text-gray-700">' + enc.wateringIndicator + '</p></div>'
+            + '<div><p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-0.5">Light</p>'
+            + '<p class="text-sm text-gray-700">' + enc.lightNote + '</p></div>'
+            + '<div><p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-0.5">Common Issues</p>'
+            + '<ul class="text-sm text-gray-700 space-y-0.5 list-disc list-inside">' + issuesHtml + '</ul></div>'
+            + '<a href="' + careUrl + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-sm text-blue-600 hover:text-blue-700 font-medium">'
+            + 'Full care guide on houseplantresource.com →</a>'
+            + '</div></div>';
+    }
+
+    function toggleEncyclopediaCard(plantId) {
+        const body = document.getElementById('encBody-' + plantId);
+        const arrow = document.getElementById('encArrow-' + plantId);
+        if (!body) return;
+        const isHidden = body.classList.contains('hidden');
+        body.classList.toggle('hidden', !isHidden);
+        if (arrow) arrow.textContent = isHidden ? '▲' : '▼';
+    }
 
     const APP = {
         role: localStorage.getItem('role') || null,
@@ -596,6 +969,7 @@
                             <span class="ml-2">${statusIcons[plant.statusInfo.status]}</span>
                         </h3>
                         ${plant.nickname ? `<p class="text-sm text-gray-600">${plant.species}</p>` : ''}
+                        ${(() => { const enc = getEncyclopediaInfo(plant.species); return (enc && enc.dogToxic === true) ? '<p class="text-xs text-red-500 mt-0.5">🐕 Toxic to dogs</p>' : ''; })()}
                         <p class="text-sm text-gray-600 mt-1">
                             💧 ${plant.statusInfo.daysSinceWater === null ? 'Never' : plant.statusInfo.daysSinceWater === 0 ? 'just now' : plant.statusInfo.daysSinceWater + 'd ago'} |
                             Every ${plant.waterIntervalDays}d
@@ -652,7 +1026,8 @@
                     </div>
                     ` : ''}
                 </div>
-                
+
+                ${renderEncyclopediaCard(plant)}
                 <!-- Advanced Watering Options -->
                 <div class="mb-4 p-3 bg-blue-50 rounded-lg">
                     <h3 class="font-medium mb-2 text-gray-900">Water Plant</h3>
